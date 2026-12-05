@@ -4,7 +4,7 @@
    The body is sent as text/plain so the browser makes a simple request (Apps Script web apps do not answer CORS preflights). */
 import { auth } from "./firebase-config.js";
 
-export const ADMIN_API_URL = "https://script.google.com/macros/s/AKfycbxOmncUJnhhiHp6kO2Ln4eONvuDuMBBiKTuIDJK1LM8cw-8dLKmka3j_uhpcPVUU3uU/exec";
+export const ADMIN_API_URL = "https://script.google.com/macros/s/AKfycbxv5qPw0GwNWuxC6_sZven4kVZ5OeZItK3suNhMguXZJrVUZicSYxcB8MqI2sNiJivH/exec";
 const TIMEOUT_MS = 30000;
 
 export class ApiError extends Error {
