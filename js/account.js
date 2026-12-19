@@ -48,7 +48,7 @@ export function mount(container, ctx) {
 
       '<section class="card span-2"><div class="card__head"><h2 class="card__title">' + icon("shield") + "Access check</h2></div>" +
       '<p class="muted" style="margin-bottom:var(--space-3)">Compares what this browser believes with what the server verifies for your account. Read-only; nothing is changed.</p>' +
-      '<button class="btn btn--outline" id="a-check" type="button">Check with the server</button><div id="a-check-out" aria-live="polite" style="margin-top:var(--space-3)"></div></section></div>';
+      '<button class="btn btn--outline" id="a-check" type="button">Check with the server (D2)</button><div id="a-check-out" aria-live="polite" style="margin-top:var(--space-3)"></div></section></div>';
 
     qs("#a-copy", container).addEventListener("click", () => copyText(user.uid, "Account ID copied"));
     const g = qs("#a-g", container); if (g) g.innerHTML = icon("google");
@@ -82,7 +82,8 @@ export function mount(container, ctx) {
 async function runAccessCheck(container, ctx) {
   const out = qs("#a-check-out", container);
   try {
-    const { callAdmin } = await import("./api.js");
+    const { callAdmin, ADMIN_API_URL } = await import("./api.js");
+    const id = ADMIN_API_URL.split("/").at(-2);
     const r = await callAdmin("admin.ping");
     const rows = PERMISSION_KEYS.map((k) => {
       const browser = can(ctx.access, k), server = r.permissions && r.permissions[k] === true;
@@ -93,7 +94,7 @@ async function runAccessCheck(container, ctx) {
     const hasP3 = Array.isArray(r.actions) && r.actions.includes("admin.listRegistrations");
     out.innerHTML = '<div class="alert alert--' + (!bad.length && roleOk && emailOk ? "ok" : "warn") + '">' + icon(!bad.length && roleOk && emailOk ? "check" : "alert", "icon--sm") + "<span>" +
       (!bad.length && roleOk && emailOk ? "Browser and server agree on your role and all 19 permissions." : "Mismatch found: " + (bad.length ? bad.length + " permission(s) differ. " : "") + (roleOk ? "" : "Role differs. ") + (emailOk ? "" : "Email differs. ") + "Sign out and in, or ask the Owner to check your access record.") + "</span></div>" +
-      '<dl class="kv" style="margin-top:var(--space-3)"><div><dt>Server role</dt><dd>' + esc(r.account && r.account.role) + "</dd></div><div><dt>Backend version</dt><dd>" + esc(r.version) + "</dd></div>" +
+      '<dl class="kv" style="margin-top:var(--space-3)"><div><dt>Server role</dt><dd>' + esc(r.account && r.account.role) + "</dd></div><div><dt>Backend version</dt><dd>" + esc(r.version + " | API " + id.slice(0,10) + "…" + id.slice(-5) + " | Finance " + (r.actions?.includes("admin.finance.overview") ? "yes" : "no") + " | Email " + (r.actions?.includes("admin.email.status") ? "yes" : "no") + " | Admin " + (r.actions?.includes("admin.listAdmins") ? "yes" : "no")) + "</dd></div>" +
       "<div><dt>Team registrations on the server</dt><dd>" + (hasP3 ? "Available" : "Not deployed yet") + "</dd></div></dl>" +
       '<div class="table-wrap" style="margin-top:var(--space-3)"><table class="table"><thead><tr><th>Permission</th><th>Browser</th><th>Server</th><th></th></tr></thead><tbody>' +
       rows.map((x) => "<tr><td><code>" + esc(x.k) + '</code></td><td data-label="Browser">' + (x.browser ? "On" : "Off") + '</td><td data-label="Server">' + (x.server ? "On" : "Off") + '</td><td data-label="">' + (x.same ? "" : '<span class="badge badge--warn">Differs</span>') + "</td></tr>").join("") + "</tbody></table></div>";

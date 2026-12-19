@@ -16,24 +16,31 @@ export async function callAdmin(action, payload) {
   if (!user) throw new ApiError("AUTH_REQUIRED", "Please sign in again.");
   let token;
   try { token = await user.getIdToken(); } catch (e) { throw new ApiError("AUTH_REQUIRED", "Please sign in again."); }
+  const id = ADMIN_API_URL.split("/").at(-2);
+  const diag = (detail) => "[D2 " + id.slice(0, 10) + "…" + id.slice(-5) + " | " + action + " | " + detail + "]";
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
-  let res;
+  let res, data;
   try {
     res = await fetch(ADMIN_API_URL, {
       method: "POST", credentials: "omit", redirect: "follow", signal: ctrl.signal,
       headers: { "Content-Type": "text/plain;charset=utf-8" },
       body: JSON.stringify({ action, idToken: token, payload: payload || {} })
     });
+    data = await res.json();
   } catch (e) {
-    throw new ApiError("NETWORK", "Could not reach the server. Check your connection and try again.");
+    if (ctrl.signal.aborted) throw new ApiError("NETWORK", diag("TIMEOUT") + " Check the current state before retrying.");
+    if (res) throw new ApiError("BAD_RESPONSE", diag("HTTP " + res.status + " | NON_JSON") + " Check web app deployment and access.");
+    throw new ApiError("NETWORK", diag("NETWORK") + " Could not reach the server.");
   } finally { clearTimeout(timer); }
-  let data = null;
-  try { data = await res.json(); } catch (e) { throw new ApiError("BAD_RESPONSE", "The server sent an unexpected response. Try again."); }
-  if (!data || data.ok !== true) {
-    const code = (data && data.code) || "ERROR";
-    const msg = code === "UNKNOWN_ACTION" ? "The server has not been updated for this feature yet." : (data && data.error) || "The request failed.";
-    throw new ApiError(code, msg, data && data.fields);
+  if (!data || data.ok !== true || (action === "admin.ping" && (!data.account || !data.permissions))) {
+    const code = typeof data?.code === "string" && /^[A-Z][A-Z0-9_]{1,48}$/.test(data.code) ? data.code : "NO_STANDARD_CODE";
+    const keys = ["ok","success","code","error","message","version","status","received","updated","ignored","data","account","permissions","retry"];
+    const shape = data === null ? "null" : Array.isArray(data) ? "array" : typeof data !== "object" ? typeof data :
+      keys.filter(k => Object.prototype.hasOwnProperty.call(data,k)).join(",") || "other object";
+    const msg = code === "UNKNOWN_ACTION" ? "This action is missing from the deployed backend." :
+      typeof data?.error === "string" && data.error ? data.error : "Unexpected API response.";
+    throw new ApiError(code, diag("HTTP " + res.status + " | " + code + " | fields " + shape) + " " + msg, data?.fields);
   }
   return data;
 }
