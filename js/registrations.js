@@ -12,6 +12,7 @@ import { formatDateTimeIST } from "./lifecycle.js";
 import { dialog } from "./dialog.js";
 import { installGuard } from "./tournament-admin.js";
 import * as R from "./registration-model.js";
+import { messageState } from "./email-model.js";
 
 const errText = (err) => (err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
 const fmtTs = (iso) => { const ms = Date.parse(iso || ""); return Number.isFinite(ms) ? formatDateTimeIST(ms) : "\u2014"; };
@@ -137,10 +138,22 @@ export function mountTeam(container, ctx, tid, rid) {
     h += '<section class="card"><div class="card__head"><h2 class="card__title">' + icon("rupee") + "Payment</h2></div>" + (r.payment ? "<dl class=\"kv\">" + kv("Amount", r.payment.amountInr === null ? "\u2014" : "\u20B9" + esc(r.payment.amountInr)) + kv("Order ID", "<code>" + esc(r.payment.orderId) + "</code>") + kv("Payment ID", "<code>" + esc(r.payment.paymentId) + "</code>") + kv("Paid", esc(fmtTs(r.payment.paidAt))) + kv("Verified", esc(fmtTs(r.payment.verifiedAt))) + "</dl>" :
       '<p class="muted">Payment status: <strong>' + esc(r.paymentStatus || "\u2014") + "</strong>. References and amounts need the view payments permission.</p>") + "</section>";
     h += '<section class="card"><div class="card__head"><h2 class="card__title">' + icon("list") + "Admin note</h2></div><p style=\"white-space:pre-wrap\">" + (r.adminNote ? esc(r.adminNote) : '<span class="muted">No note.</span>') + "</p></section>";
-    h += '<section class="card span-2"><div class="card__head"><h2 class="card__title">' + icon("shield") + "Manage this team</h2></div>" + actionsHtml(r, gone) + "</section></div>";
+    h += '<section class="card span-2"><div class="card__head"><h2 class="card__title">' + icon("shield") + "Manage this team</h2></div>" + actionsHtml(r, gone) + "</section>";
+    if (can(ctx.access, "sendEmails") && !r.purged) h += '<section class="card span-2" id="t-mail"><div class="card__head"><h2 class="card__title">' + icon("mail") + 'Emails sent to this team</h2></div><div id="t-mail-body">' + skeletonRows(1) + "</div></section>";
+    h += "</div>";
     root.innerHTML = h;
+    loadTeamMail(r);
     qs("#t-copy", root).addEventListener("click", () => copyText(r.registrationId, "Registration ID copied"));
     bindActions(r, gone);
+  }
+
+  /* Email history for this team (Email Center permission only; addresses are masked unless the account may see sensitive data). */
+  async function loadTeamMail(r) {
+    const box = qs("#t-mail-body", root); if (!box) return;
+    try {
+      const d = await callAdmin("admin.email.teamHistory", { tournamentId: tid, registrationId: r.registrationId }); if (!S.alive || !qs("#t-mail-body", root)) return;
+      box.innerHTML = d.messages.length ? '<div class="table-wrap"><table class="table"><thead><tr><th>When</th><th>Subject</th><th>To</th><th>Status</th></tr></thead><tbody>' + d.messages.map((m) => { const st = messageState(m); return '<tr><td data-label="When">' + esc(fmtTs(m.sentAt || m.createdAt)) + '</td><td data-label="Subject">' + esc(m.subject || m.templateId || "\u2014") + '</td><td data-label="To">' + esc(m.recipientEmail) + '</td><td data-label="Status"><span class="badge ' + st.cls + '">' + esc(st.label) + "</span></td></tr>"; }).join("") + "</tbody></table></div>" : '<p class="muted">No emails have been sent to this team from the Email Center.</p>';
+    } catch (err) { if (S.alive && qs("#t-mail-body", root)) box.innerHTML = '<p class="muted">' + esc(errText(err)) + "</p>"; }
   }
 
   function actionsHtml(r, gone) {

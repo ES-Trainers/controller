@@ -18,7 +18,7 @@ export const PERMISSION_GROUPS = [
   { key: "payments", label: "Payments", items: [
     { key: "viewPayments", label: "View payments", desc: "See payment records and status." },
     { key: "exportPayments", label: "Export payments", desc: "Download payment data." },
-    { key: "initiateRefund", label: "Start refunds", desc: "Request a refund through the payment provider." }
+    { key: "initiateRefund", label: "Start refunds", desc: "Refund a captured payment through the payment provider. Sensitive: only the Owner can grant it, and it is off by default for every preset except Super Admin." }
   ] },
   { key: "matches", label: "Matches", items: [
     { key: "viewMatches", label: "View matches", desc: "See match schedules and results." },
@@ -27,7 +27,7 @@ export const PERMISSION_GROUPS = [
   ] },
   { key: "comms", label: "Communication and reconciliation", items: [
     { key: "sendEmails", label: "Send emails", desc: "Send emails to registered teams." },
-    { key: "runReconciliation", label: "Run reconciliation", desc: "Check payments against registrations." }
+    { key: "runReconciliation", label: "Run reconciliation and manage expenses", desc: "Refresh refund status from the payment provider and record or edit tournament expenses." }
   ] },
   { key: "admin", label: "Administration and settings", items: [
     { key: "manageAdmins", label: "Manage administrators", desc: "Reserved for the Owner. It cannot be granted to anyone else.", locked: true },
@@ -45,7 +45,7 @@ const ALL_BUT_OWNER = ALL_KEYS.filter((k) => !LOCKED_KEYS.includes(k));
 export const ROLE_PRESETS = {
   super_admin: ALL_BUT_OWNER,
   tournament_admin: ["viewTournament", "createTournament", "editTournament", "publishTournament", "viewRegistration", "viewMatches", "manageMatches", "manageRoomCredentials"],
-  finance_admin: ["viewTournament", "viewRegistration", "viewPayments", "exportPayments", "initiateRefund", "runReconciliation"],
+  finance_admin: ["viewTournament", "viewRegistration", "viewPayments", "exportPayments", "runReconciliation"], // no initiateRefund by default: only the Owner can grant it, per administrator
   support_admin: ["viewTournament", "viewRegistration", "viewSensitiveData", "viewMatches", "sendEmails"], // no manageRegistration: team editing is Owner / Super Admin only
   viewer: ["viewTournament", "viewRegistration", "viewMatches"]
 };
